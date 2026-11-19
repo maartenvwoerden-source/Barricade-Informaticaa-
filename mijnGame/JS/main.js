@@ -1,155 +1,241 @@
-var aantalRijenRaster = 9;
-var aantalKolommenRaster = 9;
-var celGrootte;
+var aantalRijenRaster = 9, aantalKolommenRaster = 9, celGrootte;
+var animatie = [], aantalBeeldjes = 6, frame;
+var nummer = 3, xJos, yJos;
+var nummer2 = 3, xJos2, yJos2;
+var winnaar = "", beurt = "Blauw";
 
-var animatie = [];
-var aantalBeeldjes = 6;
-var frame;
-
-// Beurtsysteem: 1 = Blauw (Pijltjes), 2 = Rood (WASD)
-var aanDeBeurt = 1;
-
-// Variabelen voor Jos 1 (Pijltjestoetsen - Blauw)
-var nummer = 3;
-var xJos;
-var yJos;
-
-// Variabelen voor Jos 2 (WASD-toetsen - Rood)
-var nummer2 = 3;
-var xJos2;
-var yJos2;
+// Muren variabelen
+var muren = [];
+var murenBlauw = 10, murenRood = 10;
+var hoverMuur = null;
 
 function preload() {
-  brug = loadImage("../images/backgrounds/dame_op_brug_1800.jpg");
+  brug = loadImage("images/backgrounds/dame_op_brug_1800.jpg");
   for (var n = 0; n < aantalBeeldjes; n++) {
-    frame = loadImage("../images/sprites/Jos100px/Jos_" + n + ".png");
+    frame = loadImage("images/sprites/Jos100px/Jos_" + n + ".png");
     animatie.push(frame);
   }
 }
 
 function setup() {
-  canvas = createCanvas(630, 630);
-  frameRate(10);
+  createCanvas(630, 630);
+  frameRate(30);
   celGrootte = width / aantalKolommenRaster;
+  resetSpel();
+}
 
-  // Startposities netjes uitgelijnd op het 9x9 raster
-  xJos = 6 * celGrootte;
-  yJos = 4 * celGrootte;
-
-  xJos2 = 2 * celGrootte;
-  yJos2 = 4 * celGrootte;
+function resetSpel() {
+  winnaar = ""; beurt = "Blauw";
+  nummer = 3; nummer2 = 3;
+  xJos = 4 * celGrootte; yJos = 8 * celGrootte;
+  xJos2 = 4 * celGrootte; yJos2 = 0 * celGrootte;
+  muren = []; murenBlauw = 10; murenRood = 10;
 }
 
 function draw() {
   background(brug);
   tekenRaster();
+  berekenHoverMuur();
+  tekenMuren();
 
-  // Teken een oplichtend vakje onder de speler die aan de beurt is
-  push();
-  strokeWeight(4);
-  if (aanDeBeurt === 1) {
-    stroke(80, 140, 255);
-    fill(80, 140, 255, 80); // Transparant blauw
-    rect(xJos, yJos, celGrootte, celGrootte);
-  } else {
-    stroke(255, 80, 80);
-    fill(255, 80, 80, 80); // Transparant rood
-    rect(xJos2, yJos2, celGrootte, celGrootte);
+  var grootte = celGrootte * 0.7, marge = (celGrootte - grootte) / 2;
+  push(); tint(100, 150, 255); image(animatie[nummer], xJos + marge, yJos + marge, grootte, grootte); pop();
+  push(); tint(255, 100, 100); image(animatie[nummer2], xJos2 + marge, yJos2 + marge, grootte, grootte); pop();
+
+  if (winnaar === "") {
+    if (yJos < celGrootte / 2) winnaar = "Blauw";
+    else if (yJos2 > (aantalRijenRaster - 1.5) * celGrootte) winnaar = "Rood";
   }
-  pop();
 
-  // Bereken het kleinere formaat (70% van het vakje) en de marge om te centreren
-  var poppetjeGrootte = celGrootte * 0.7;
-  var marge = (celGrootte - poppetjeGrootte) / 2;
-
-  // Teken Jos 1 (Blauw)
-  push();
-  tint(100, 150, 255);
-  image(animatie[nummer], xJos + marge, yJos + marge, poppetjeGrootte, poppetjeGrootte);
-  pop();
-
-  // Teken Jos 2 (Rood)
-  push();
-  tint(255, 100, 100);
-  image(animatie[nummer2], xJos2 + marge, yJos2 + marge, poppetjeGrootte, poppetjeGrootte);
-  pop();
-
-  // Teken de statusbalk bovenaan het scherm
-  tekenBeurtBalk();
+  winnaar !== "" ? tekenWinscherm() : tekenBeurt();
 }
 
-function tekenBeurtBalk() {
+function keyPressed() {
+  if (winnaar !== "") { if (keyCode === 32) resetSpel(); return; }
+
+  var k = round((beurt === "Blauw" ? xJos : xJos2) / celGrootte);
+  var r = round((beurt === "Blauw" ? yJos : yJos2) / celGrootte);
+  var anderK = round((beurt === "Blauw" ? xJos2 : xJos) / celGrootte);
+  var anderR = round((beurt === "Blauw" ? yJos2 : yJos) / celGrootte);
+
+  var dk = 0, dr = 0, dir = -1;
+
+  if (beurt === "Blauw") {
+    if (keyCode === LEFT_ARROW) { dk = -1; dir = 2; }
+    else if (keyCode === RIGHT_ARROW) { dk = 1; dir = 1; }
+    else if (keyCode === UP_ARROW) { dr = -1; dir = 4; }
+    else if (keyCode === DOWN_ARROW) { dr = 1; dir = 5; }
+  } else {
+    if (keyCode === 65) { dk = -1; dir = 2; }
+    else if (keyCode === 68) { dk = 1; dir = 1; }
+    else if (keyCode === 87) { dr = -1; dir = 4; }
+    else if (keyCode === 83) { dr = 1; dir = 5; }
+  }
+
+  if (dir === -1) return;
+
+  var nk = k + dk;
+  var nr = r + dr;
+
+  // Controleer of bestemming binnen het bord ligt en niet geblokkeerd is
+  if (nk >= 0 && nk < 9 && nr >= 0 && nr < 9 && !isGeblokkeerd(k, r, nk, nr)) {
+    // Staat de andere speler op dit vakje? Probeer eroverheen te springen!
+    if (nk === anderK && nr === anderR) {
+      var springK = nk + dk;
+      var springR = nr + dr;
+      if (springK >= 0 && springK < 9 && springR >= 0 && springR < 9 && !isGeblokkeerd(nk, nr, springK, springR)) {
+        nk = springK;
+        nr = springR;
+      } else {
+        return; // Kan niet springen (rand of muur achter tegenstander)
+      }
+    }
+
+    if (beurt === "Blauw") {
+      xJos = nk * celGrootte; yJos = nr * celGrootte; nummer = dir; beurt = "Rood";
+    } else {
+      xJos2 = nk * celGrootte; yJos2 = nr * celGrootte; nummer2 = dir; beurt = "Blauw";
+    }
+  }
+}
+
+function mousePressed() {
+  if (winnaar !== "" || !hoverMuur) return;
+  if (beurt === "Blauw" && murenBlauw > 0) {
+    muren.push(hoverMuur); murenBlauw--; beurt = "Rood";
+  } else if (beurt === "Rood" && murenRood > 0) {
+    muren.push(hoverMuur); murenRood--; beurt = "Blauw";
+  }
+}
+
+function berekenHoverMuur() {
+  hoverMuur = null;
+  if (winnaar !== "") return;
+  if ((beurt === "Blauw" && murenBlauw <= 0) || (beurt === "Rood" && murenRood <= 0)) return;
+
+  var gx = mouseX / celGrootte, gy = mouseY / celGrootte;
+  var rx = gx - round(gx), ry = gy - round(gy);
+  var kandidaat = null;
+
+  if (abs(ry) < 0.25 && abs(ry) < abs(rx) && round(gy) >= 1 && round(gy) <= 8) {
+    kandidaat = { k: constrain(floor(gx), 0, 7), r: round(gy), dir: "H" };
+  } else if (abs(rx) < 0.25 && abs(rx) < abs(ry) && round(gx) >= 1 && round(gx) <= 8) {
+    kandidaat = { k: round(gx), r: constrain(floor(gy), 0, 7), dir: "V" };
+  }
+
+  if (kandidaat && isGeldigeMuur(kandidaat)) hoverMuur = kandidaat;
+}
+
+function isGeldigeMuur(m) {
+  // 1. Controleer overlap of kruising met bestaande muren
+  for (var i = 0; i < muren.length; i++) {
+    var b = muren[i];
+    if (m.dir === b.dir) {
+      if (m.dir === "H" && m.r === b.r && abs(m.k - b.k) <= 1) return false;
+      if (m.dir === "V" && m.k === b.k && abs(m.r - b.r) <= 1) return false;
+    } else {
+      if (m.dir === "H" && m.k + 1 === b.k && m.r === b.r + 1) return false;
+      if (m.dir === "V" && m.k === b.k + 1 && m.r + 1 === b.r) return false;
+    }
+  }
+
+  // 2. Test tijdelijk of beide spelers nog een pad naar de overkant hebben
+  muren.push(m);
+  var blauwKanWinnen = heeftPad(round(xJos / celGrootte), round(yJos / celGrootte), 0);
+  var roodKanWinnen = heeftPad(round(xJos2 / celGrootte), round(yJos2 / celGrootte), 8);
+  muren.pop();
+
+  return blauwKanWinnen && roodKanWinnen;
+}
+
+// Breadth-First Search (BFS) om te controleren of de doelrij bereikbaar is
+function heeftPad(startK, startR, doelRij) {
+  var bezocht = [];
+  for (var i = 0; i < 9; i++) bezocht.push([false, false, false, false, false, false, false, false, false]);
+
+  var wachtrij = [{ k: startK, r: startR }];
+  bezocht[startR][startK] = true;
+  var richtingen = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+
+  while (wachtrij.length > 0) {
+    var huidige = wachtrij.shift();
+    if (huidige.r === doelRij) return true; // Overkant is bereikbaar!
+
+    for (var d = 0; d < 4; d++) {
+      var nk = huidige.k + richtingen[d][0];
+      var nr = huidige.r + richtingen[d][1];
+      if (nk >= 0 && nk < 9 && nr >= 0 && nr < 9 && !bezocht[nr][nk] && !isGeblokkeerd(huidige.k, huidige.r, nk, nr)) {
+        bezocht[nr][nk] = true;
+        wachtrij.push({ k: nk, r: nr });
+      }
+    }
+  }
+  return false; // Volledig ingesloten!
+}
+
+function isGeblokkeerd(k1, r1, k2, r2) {
+  for (var i = 0; i < muren.length; i++) {
+    var m = muren[i];
+    if (m.dir === "H") {
+      if (r1 < r2 && m.r === r2 && (k1 === m.k || k1 === m.k + 1)) return true;
+      if (r1 > r2 && m.r === r1 && (k1 === m.k || k1 === m.k + 1)) return true;
+    } else {
+      if (k1 < k2 && m.k === k2 && (r1 === m.r || r1 === m.r + 1)) return true;
+      if (k1 > k2 && m.k === k1 && (r1 === m.r || r1 === m.r + 1)) return true;
+    }
+  }
+  return false;
+}
+
+function tekenMuren() {
   push();
   noStroke();
-  fill(0, 0, 0, 170); // Donkere achtergrond voor goede leesbaarheid
-  rect(0, 0, width, 40);
-
-  textAlign(CENTER, CENTER);
-  textSize(18);
-  textStyle(BOLD);
-
-  if (aanDeBeurt === 1) {
-    fill(120, 180, 255);
-    text("Beurt: BLAUW (Gebruik de pijltjestoetsen)", width / 2, 20);
-  } else {
-    fill(255, 120, 120);
-    text("Beurt: ROOD (Gebruik W, A, S, D)", width / 2, 20);
+  for (var i = 0; i < muren.length; i++) {
+    fill(45, 30, 20);
+    tekenEnkeleMuur(muren[i]);
+  }
+  if (hoverMuur) {
+    fill(beurt === "Blauw" ? color(100, 150, 255, 180) : color(255, 100, 100, 180));
+    tekenEnkeleMuur(hoverMuur);
   }
   pop();
 }
 
-// Besturing per toetsaanslag (alleen als je aan de beurt bent)
-function keyPressed() {
-  // Alleen Jos 1 mag bewegen als aanDeBeurt 1 is
-  if (aanDeBeurt === 1) {
-    if (keyCode === LEFT_ARROW && xJos > 0) {
-      xJos -= celGrootte;
-      nummer = 2;
-      aanDeBeurt = 2; // Geef beurt aan Rood
-    } else if (keyCode === RIGHT_ARROW && xJos < width - celGrootte) {
-      xJos += celGrootte;
-      nummer = 1;
-      aanDeBeurt = 2;
-    } else if (keyCode === UP_ARROW && yJos > 0) {
-      yJos -= celGrootte;
-      nummer = 4;
-      aanDeBeurt = 2;
-    } else if (keyCode === DOWN_ARROW && yJos < height - celGrootte) {
-      yJos += celGrootte;
-      nummer = 5;
-      aanDeBeurt = 2;
-    }
-  } 
-  // Alleen Jos 2 mag bewegen als aanDeBeurt 2 is
-  else if (aanDeBeurt === 2) {
-    if (keyCode === 65 && xJos2 > 0) { // A (Links)
-      xJos2 -= celGrootte;
-      nummer2 = 2;
-      aanDeBeurt = 1; // Geef beurt aan Blauw
-    } else if (keyCode === 68 && xJos2 < width - celGrootte) { // D (Rechts)
-      xJos2 += celGrootte;
-      nummer2 = 1;
-      aanDeBeurt = 1;
-    } else if (keyCode === 87 && yJos2 > 0) { // W (Omhoog)
-      yJos2 -= celGrootte;
-      nummer2 = 4;
-      aanDeBeurt = 1;
-    } else if (keyCode === 83 && yJos2 < height - celGrootte) { // S (Omlaag)
-      yJos2 += celGrootte;
-      nummer2 = 5;
-      aanDeBeurt = 1;
-    }
+function tekenEnkeleMuur(m) {
+  var dikte = 10;
+  if (m.dir === "H") {
+    rect(m.k * celGrootte + 4, m.r * celGrootte - dikte / 2, celGrootte * 2 - 8, dikte, 4);
+  } else {
+    rect(m.k * celGrootte - dikte / 2, m.r * celGrootte + 4, dikte, celGrootte * 2 - 8, 4);
   }
+}
+
+function tekenBeurt() {
+  push();
+  fill(0, 180); noStroke(); rect(width / 2 - 190, 10, 380, 32, 6);
+  fill(beurt === "Blauw" ? color(100, 150, 255) : color(255, 100, 100));
+  textAlign(CENTER, CENTER); textSize(15);
+  text("Beurt: " + beurt + "  |  Muren — Blauw: " + murenBlauw + " | Rood: " + murenRood, width / 2, 26);
+  pop();
 }
 
 function tekenRaster() {
-  push();
-  noFill();
-  stroke('grey');
-  for (var rij = 0; rij < aantalRijenRaster; rij++) {
-    for (var kolom = 0; kolom < aantalKolommenRaster; kolom++) {
-      rect(kolom * celGrootte, rij * celGrootte, celGrootte, celGrootte);
+  push(); stroke('grey');
+  for (var r = 0; r < aantalRijenRaster; r++) {
+    for (var k = 0; k < aantalKolommenRaster; k++) {
+      if (r === 0) fill(255, 100, 100, 100);
+      else if (r === 8) fill(100, 150, 255, 100);
+      else noFill();
+      rect(k * celGrootte, r * celGrootte, celGrootte, celGrootte);
     }
   }
+  pop();
+}
+
+function tekenWinscherm() {
+  push(); fill(0, 190); rect(0, 0, width, height);
+  fill(winnaar === "Blauw" ? color(100, 150, 255) : color(255, 100, 100));
+  textAlign(CENTER, CENTER); textSize(36); text("Speler " + winnaar + " wint!", width / 2, height / 2 - 15);
+  fill(255); textSize(18); text("Druk op SPATIE om opnieuw te spelen", width / 2, height / 2 + 25);
   pop();
 }
