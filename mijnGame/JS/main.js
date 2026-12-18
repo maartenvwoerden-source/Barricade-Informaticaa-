@@ -3,11 +3,12 @@ var blauw, rood, speler, tegenstander;
 var muren = [];
 var zetten = [];
 var winnaar = false;
-var scherm = 0; // 0 = startscherm, 1 = tutorial, 2 = echt spel
+var scherm = 0; // 0 startscherm, 1 tutorial, 2 echt spel
+var vorigScherm = 0; // Onthoudt het scherm van voor de tutorial zodat terugschakelen kan
 
 // GELUID (LAADT UIT DE MAP 'sound')
 var geluidAan = false;
-var muziek = new Audio("sound/achtergrondmuziek.mp3");
+var muziek = new Audio("sounds/achtergrondmuziek.mp3");
 muziek.loop = true;
 
 class Speler {
@@ -26,6 +27,7 @@ class Speler {
   }
 }
 
+//canvas, de knoppen en de spelstaat
 function setup() {
   var c = createCanvas(630, 630);
   var maat = min(windowWidth, windowHeight);
@@ -34,8 +36,8 @@ function setup() {
   c.position((windowWidth - maat) / 2, (windowHeight - maat) / 2);
   document.body.style.background = "black";
 
-  // GELUIDSKNOP BUITEN HET CANVAS (HELEMAAL RECHTSONDER IN SCHERM)
-  var knop = createButton("🔇");
+  // geluidsknop
+  var knop = createButton("Pausemusic");
   knop.position(windowWidth - 500, windowHeight - 100);
   knop.style("font-size", "24px");
   knop.style("background", "#222");
@@ -48,16 +50,36 @@ function setup() {
     geluidAan = !geluidAan;
     if (geluidAan) {
       muziek.play();
-      knop.html("🔊");
+      knop.html("Playmusic");
     } else {
       muziek.pause();
-      knop.html("🔇");
+      knop.html("Pausemusic");
+    }
+  });
+
+  // tutorialknap
+  var tutorialKnop = createButton("Tutorial");
+  tutorialKnop.position(windowWidth - 500, windowHeight - 165);
+  tutorialKnop.style("font-size", "24px");
+  tutorialKnop.style("background", "#222");
+  tutorialKnop.style("color", "white");
+  tutorialKnop.style("border", "1px solid white");
+  tutorialKnop.style("border-radius", "8px");
+  tutorialKnop.style("padding", "8px 12px");
+  tutorialKnop.style("cursor", "pointer");
+  tutorialKnop.mousePressed(function () {
+    if (scherm == 1) {
+      scherm = vorigScherm == 1 ? 2 : vorigScherm;
+    } else {
+      vorigScherm = scherm;
+      scherm = 1;
     }
   });
 
   nieuwSpel();
 }
 
+// Alles reseten voor nieuw potje
 function nieuwSpel() {
   blauw = new Speler("Blauw", 8, 0, "blue");
   rood = new Speler("Rood", 0, 8, "red");
@@ -67,6 +89,7 @@ function nieuwSpel() {
   winnaar = false;
 }
 
+// Hoofdlus: tekent het aan het gebruiken scherm
 function draw() {
   background(0);
 
@@ -75,8 +98,9 @@ function draw() {
     fill(255);
     textAlign(CENTER, CENTER);
     textSize(50);
-    text("QUORIDOR", 315, 270);
+    text("Barricade", 315, 270);
 
+    // Knipperende startmelding
     if (frameCount % 60 < 30) {
       textSize(20);
       text("Druk op SPATIE om te starten", 315, 340);
@@ -84,7 +108,7 @@ function draw() {
     return;
   }
 
-  // 1: TUTORIAL SCHERM
+  // 1 tutorial scherm
   if (scherm == 1) {
     fill(255);
     textAlign(CENTER, CENTER);
@@ -98,7 +122,7 @@ function draw() {
     return;
   }
 
-  // 2: HET ECHTE SPEL
+  // 2 het spel
   tekenBord();
   berekenZetten();
   tekenZetten();
@@ -108,12 +132,12 @@ function draw() {
   tekenTekst();
 }
 
-// BORD
+// bord 9x9
 function tekenBord() {
   for (var r = 0; r < 9; r++) {
     for (var k = 0; k < 9; k++) {
       stroke("grey");
-      if (r == 0) fill(255, 100, 100);
+      if (r == 0) fill(255, 100, 100); //doelrijen tekenen
       else if (r == 8) fill(100, 150, 255);
       else noFill();
       rect(k * vak, r * vak, vak, vak);
@@ -121,7 +145,7 @@ function tekenBord() {
   }
 }
 
-// TEKENEN
+// tekenen van de stippen voor geldige zetten
 function tekenZetten() {
   noStroke();
   fill(speler.kleur);
@@ -130,6 +154,7 @@ function tekenZetten() {
   }
 }
 
+// Tekent alle geplaatste muren en een gekleurde preview van een mogelijke muur bij de muis
 function tekenMuren() {
   fill(100, 60, 30);
   for (var i = 0; i < muren.length; i++) {
@@ -142,6 +167,7 @@ function tekenMuren() {
   }
 }
 
+// Tekent één horizontale (H) of verticale (V) muur
 function tekenMuur(m) {
   noStroke();
   if (m.richting == "H") {
@@ -151,6 +177,7 @@ function tekenMuur(m) {
   }
 }
 
+// Wie aan de buurt + resterende muren + winscherm
 function tekenTekst() {
   fill(255);
   textSize(16);
@@ -166,7 +193,7 @@ function tekenTekst() {
   }
 }
 
-// LOPEN
+//controleert of een stap (dx, dy) vanaf (k, r) binnen het bord blijft en geen muur kruist
 function magLopen(k, r, dx, dy) {
   var nieuwK = k + dx;
   var nieuwR = r + dy;
@@ -181,7 +208,7 @@ function magLopen(k, r, dx, dy) {
   return true;
 }
 
-// MOGELIJKE ZETTEN
+//controleert stappen en sprongen over de tegenstander
 function magZetten(k, r) {
   var dx = k - speler.kolom;
   var dy = r - speler.rij;
@@ -199,6 +226,7 @@ function magZetten(k, r) {
   return false;
 }
 
+// berekent alle vakjes waar de speler heen mag
 function berekenZetten() {
   zetten = [];
   for (var r = 0; r < 9; r++) {
@@ -208,7 +236,7 @@ function berekenZetten() {
   }
 }
 
-// MUREN
+// controleert of twee muren elkaar overlappen of kruisen
 function botsen(a, b) {
   if (a.richting == b.richting) {
     if (a.richting == "H") {
@@ -222,11 +250,13 @@ function botsen(a, b) {
   return a.kolom == b.kolom + 1 && a.rij == b.rij - 1;
 }
 
+// Start een zoektocht om te bepalen of speler (p) zijn doelrij nog kan bereiken
 function heeftRoute(p) {
   var bezocht = [];
   return zoekRoute(p.kolom, p.rij, p.doel, bezocht);
 }
 
+// Hier heeft Ai ons geholpen (dit deel berekend of de speler nog de doelrij kan bereiken)
 function zoekRoute(k, r, doel, bezocht) {
   if (r == doel) return true;
   var nummer = r * 9 + k;
@@ -242,6 +272,7 @@ function zoekRoute(k, r, doel, bezocht) {
   return false;
 }
 
+// Controleert of muur (m) niet botst en beide spelers nog een vrije route houden
 function geldigeMuur(m) {
   for (var i = 0; i < muren.length; i++) {
     if (botsen(m, muren[i])) return false;
@@ -252,6 +283,7 @@ function geldigeMuur(m) {
   return geldig;
 }
 
+// Bepaalt of en waar een geldige muur geplaatst kan worden  (Hier heeft Ai ons geholpen)
 function berekenMuur() {
   if (speler.muren == 0 || mouseX < 0 || mouseX > width || mouseY < 0 || mouseY > height) return null;
   var k = round(mouseX / vak);
@@ -266,14 +298,14 @@ function berekenMuur() {
   return null;
 }
 
-// BEURT WISSELEN
+// van beurt wisselen
 function wisselBeurt() {
   var tijdelijk = speler;
   speler = tegenstander;
   tegenstander = tijdelijk;
 }
 
-// TOETSENBORD
+// het gebruik van toetsenbord dmv schakelen van schermen met Spatie/Enter en verplaatsen met pijltjestoetsen
 function keyPressed() {
   if ((keyCode == 32 || keyCode == 13) && scherm < 2) {
     scherm++;
@@ -295,7 +327,7 @@ function keyPressed() {
   }
 }
 
-// KLIKKEN
+// het gebruik van de muis dmv het herstarten na winst, verplaatst pion op een geldige zet of plaatst een muur
 function mousePressed() {
   if (scherm < 2) return;
   if (winnaar) {
